@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Search, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ROLES, MAX_ROLES, MIN_ROLES, PROBLEM_MAX, CUSTOM_PREFIX, CUSTOM_ROLE_MAX, MAX_INSIGHTS,
-  problemChars, resolveRole, validateInput, validateCustomPerspective, type Analysis,
+  problemChars, resolveRole, validateInput, validateCustomPerspective, type Analysis, type ReviewRound,
 } from "@/lib/perspectives";
 import { generatePerspectives, synthesizeSolution } from "@/lib/perspectives.functions";
 import { maskSensitiveText } from "@/lib/privacy";
@@ -38,8 +37,6 @@ function Index() {
   const [draftError, setDraftError] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
-  const [perspectiveSearch, setPerspectiveSearch] = useState("");
-  const filteredRoles = ROLES.filter((role) => role.label.toLowerCase().includes(perspectiveSearch.trim().toLowerCase()));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Analysis | null>(null);
@@ -47,6 +44,7 @@ function Index() {
   const [insights, setInsights] = useState<string[]>([]);
   const [solution, setSolution] = useState("");
   const [notes, setNotes] = useState("");
+  const [review, setReview] = useState<{ rounds: ReviewRound[]; agreed: boolean } | null>(null);
   const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
   const maskedProblem = maskSensitiveText(problem);
   const hasMaskedDetails = maskedProblem !== problem;
@@ -76,6 +74,7 @@ function Index() {
       setStep(0);
       setInsights([]);
       setSolution("");
+      setReview(null);
       setFeedback({});
     } catch {
       setError("Connection problem. Please try again.");
@@ -102,9 +101,10 @@ function Index() {
     setDrafting(true);
     setDraftError(null);
     try {
-      const res = await synth({ data: { problem: maskedProblem, insights: insights.slice(0, MAX_INSIGHTS), notes: maskSensitiveText(notes) } });
+      const res = await synth({ data: { problem: maskedProblem, insights: insights.slice(0, MAX_INSIGHTS), notes: maskSensitiveText(notes), perspectives: result?.perspectives.map((p) => p.role) ?? [] } });
       if (!res.ok) return setDraftError(res.error);
       setSolution(res.solution);
+      setReview({ rounds: res.rounds, agreed: res.agreed });
     } catch {
       setDraftError("Connection problem. Please try again.");
     } finally {
@@ -118,7 +118,7 @@ function Index() {
   const reset = () => {
     setProblem("");
     setRoles([]);
-    setPerspectiveSearch("");
+    setReview(null);
     setCustomRole("");
     setResult(null);
     setStep(0);
@@ -169,26 +169,8 @@ function Index() {
             <p className="mt-6 text-sm font-semibold text-foreground">
               Choose {MIN_ROLES}–{MAX_ROLES} perspectives <span className="font-normal text-muted-foreground">({roles.length} selected)</span>
             </p>
-            <div className="relative mt-3">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
-              <input
-                type="search"
-                aria-label="Search preset perspectives"
-                value={perspectiveSearch}
-                onChange={(event) => setPerspectiveSearch(event.target.value)}
-                placeholder="Search preset perspectives"
-                className="w-full rounded-xl border bg-background py-2 pl-10 pr-12 text-sm text-foreground"
-              />
-              {perspectiveSearch && (
-                <Button type="button" variant="ghost" size="icon" aria-label="Clear perspective search" title="Clear perspective search"
-                  className="absolute right-1 top-1 size-8" onClick={() => setPerspectiveSearch("")}>
-                  <X aria-hidden="true" className="size-4" />
-                </Button>
-              )}
-            </div>
-            {filteredRoles.length === 0 && <p role="status" className="mt-3 text-sm text-muted-foreground">No preset perspectives found.</p>}
             <div className="mt-3 grid gap-2 sm:grid-cols-2 md:grid-cols-3">
-              {filteredRoles.map((r) => {
+              {ROLES.map((r) => {
                 const on = roles.includes(r.id);
                 const disabled = !on && roles.length >= MAX_ROLES;
                 return (
@@ -332,18 +314,19 @@ function Index() {
               </div>
               <div>
                 <h2 className="text-2xl font-bold text-foreground">Your solution</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Optionally add your own thoughts, then let the AI weave your selected insights into one plan. Edit the plan until it's yours.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Optionally add your own thoughts, then let the AI weave your selected insights into one plan. A second AI model argues against the plan from your chosen perspectives, and the plan is revised until both agree. Edit the plan until it's yours.</p>
                 <label htmlFor="notes" className="mt-3 block text-sm font-medium text-foreground">Your thoughts (optional)</label>
                 <Textarea id="notes" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="mt-1 min-h-20" placeholder="Anything the plan should consider…" />
                 <Button variant="outline" size="sm" className="mt-3" disabled={!insights.length || drafting}
                   onClick={draftSolution}>
-                  {drafting ? "Drafting…" : solution.trim() ? "Redraft from my thoughts + insights" : "Draft a solution from my insights"}
+                  {drafting ? "Drafting and reviewing…" : solution.trim() ? "Redraft from my thoughts + insights" : "Draft a solution from my insights"}
                 </Button>
                 {insights.length > MAX_INSIGHTS && <p className="mt-2 text-xs text-muted-foreground">Only the first {MAX_INSIGHTS} insights will be used.</p>}
                 {draftError && <p role="alert" className="mt-2 text-sm text-destructive">{draftError}</p>}
                 <label htmlFor="final-plan" className="mt-3 block text-sm font-medium text-foreground">Final solution</label>
                 <Textarea id="final-plan" value={solution} onChange={(e) => setSolution(e.target.value)} className="mt-1 min-h-64" placeholder="Draft with AI above, or write your final solution…" />
                 <div className="mt-3"><PlanActions solution={solution} /></div>
+                {review && <ReviewPanel rounds={review.rounds} agreed={review.agreed} />}
                 <Button className="mt-3 w-full" disabled={!solution.trim()} onClick={() => setStep(4)}>See reflection summary</Button>
               </div>
             </div>
@@ -381,5 +364,30 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
       <h3 className="text-sm font-semibold uppercase tracking-wide text-primary">{title}</h3>
       <div className="mt-1 text-foreground">{children}</div>
     </div>
+  );
+}
+
+function ReviewPanel({ rounds, agreed }: { rounds: ReviewRound[]; agreed: boolean }) {
+  return (
+    <section aria-label="Plan review" className="mt-4 rounded-xl border bg-card p-4 text-sm">
+      <h3 className="font-semibold text-foreground">Review between the two models</h3>
+      <p role="status" className="mt-1 text-muted-foreground">
+        {agreed
+          ? `Both models agreed on this plan after ${rounds.length} ${rounds.length === 1 ? "review" : "reviews"}.`
+          : `The review limit was reached with points still open. Consider them before finalising.`}
+      </p>
+      <ol className="mt-3 space-y-3">
+        {rounds.map((r) => (
+          <li key={r.round}>
+            <p className="font-medium text-foreground">Review {r.round}: {r.approved ? "approved" : `${r.issues.length} ${r.issues.length === 1 ? "argument" : "arguments"}`}</p>
+            {r.issues.length > 0 && (
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                {r.issues.map((i) => <li key={i.perspective + i.argument}><span className="font-semibold text-primary">{i.perspective}:</span> {i.argument}</li>)}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

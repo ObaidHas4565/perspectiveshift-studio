@@ -30,6 +30,21 @@ export const CUSTOM_PREFIX = "custom:";
 export const CUSTOM_ROLE_MIN = 3;
 export const CUSTOM_ROLE_MAX = 40;
 export const MAX_INSIGHTS = 12;
+/** Most critic reviews per plan; the generator revises between reviews. */
+export const MAX_REVIEW_ROUNDS = 3;
+
+/** Things, foods, animals and places that are not people's viewpoints. */
+const nonPerspectiveWords = new Set(`
+dog dogs cat cats puppy kitten animal animals pet pets bird birds fish horse horses cow cows pig pigs sheep goat goats chicken chickens duck ducks lion lions tiger tigers bear bears wolf wolves fox foxes monkey monkeys elephant elephants giraffe zebra rabbit rabbits mouse mice rat rats snake snakes frog frogs insect insects bug bugs spider spiders bee bees ant ants butterfly shark sharks whale whales dolphin dolphins turtle eagle owl parrot penguin hamster lizard dinosaur cattle donkey camel deer squirrel otter panther leopard cheetah lobster crab octopus
+food foods meal meals snack snacks drink drinks pizza burger burgers sandwich pasta rice bread cake cakes cookie cookies biscuit chocolate candy sweets fruit fruits apple apples banana bananas orange oranges grape grapes strawberry mango lemon cherry peach pear vegetable vegetables potato potatoes tomato tomatoes carrot carrots onion garlic lettuce cucumber pepper cheese butter milk egg eggs meat beef pork bacon ham sausage steak soup salad noodles sushi taco tacos fries chips popcorn cereal yogurt honey sugar salt coffee tea juice water soda beer wine dessert pie donut croissant burrito curry kebab
+car cars truck bus train plane boat bike table chair desk phone computer laptop book books pen pencil paper bottle cup box bag shoe shoes shirt hat ball toy toys rock stone tree trees flower flowers plant plants grass leaf sun moon star stars sky cloud rain snow wind fire house building door window room kitchen garden park street road city country planet ocean sea river mountain beach forest color colour red blue green yellow black white thing things stuff object something nothing anything everything
+`.trim().split(/\s+/));
+
+/** Words naming people or roles; a custom label must end with one. */
+const personWords = new Set(`
+nurse nurses doctor doctors surgeon dentist pharmacist therapist landlord landlords tenant tenants parent parents mother father mom dad guardian child children kid kids teen teenager teenagers student students pupil pupils citizen citizens resident residents neighbour neighbor neighbours neighbors voter voters taxpayer taxpayers patient patients chef chefs cook cooks farmer farmers cashier cashiers clerk staff employee employees worker workers colleague colleagues team manager managers boss owner owners founder founders entrepreneur investor investors shareholder shareholders stakeholder stakeholders customer customers client clients consumer consumers user users shopper shoppers buyer buyers seller sellers vendor vendors supplier suppliers partner partners member members volunteer volunteers donor donors advocate advocates activist activists expert experts specialist specialists professional professionals consultant consultants analyst analysts engineer engineers developer developers designer designers scientist scientists researcher researchers academic academics teacher teachers educator educators professor lecturer tutor coach mentor trainer principal administrator official officials politician politicians mayor minister regulator regulators lawyer lawyers judge police officer officers soldier veteran veterans firefighter paramedic driver drivers pilot journalist journalists reporter writer artist artists musician athlete athletes player players fan fans audience viewer viewers reader readers listener listeners retiree retirees pensioner pensioners senior seniors adult adults youth graduate graduates applicant applicants candidate candidates recruiter recruiters hr ceo cto cfo coo ciso director directors executive executives leader leaders board union representative representatives rep caregiver caregivers carer carers person people individual individuals family families household households community communities public society group groups organisation organization organizations organisations company companies business businesses government council agency charity ngo school schools university universities college employer employers immigrant immigrants refugee refugees traveller traveler travellers travelers tourist tourists commuter commuters passenger passengers pedestrian pedestrians cyclist cyclists homeowner homeowners renter renters landowner tradesperson plumber electrician mechanic builder builders contractor contractors freelancer freelancers intern interns apprentice apprentices beginner beginners novice newcomer newcomers critic critics reviewer reviewers auditor auditors accountant accountants banker bankers economist economists ethicist philosopher historian librarian counsellor counselor counselors social worker
+`.trim().split(/\s+/));
+const personSuffix = /(?:er|or|ist|ian|ant|ent|ee|eer|ess|man|men|woman|women|person|people|ive|ary|ar)s?$/;
 
 const perspectiveWords = new Set([
   ...commonWords, ...everydayWords, ...extendedWords, ...specialistWords, ...additionalWords,
@@ -59,6 +74,14 @@ export function validateCustomPerspective(label: string): string | null {
   }
   if (!/^[a-z\s/&()'’.-]+$/i.test(value) || !words.length || words.some((word) => !perspectiveWords.has(word))) {
     return "Use a recognizable perspective name, such as Nurse or Store Cashier. Check the spelling.";
+  }
+  const last = words[words.length - 1] ?? "";
+  const lastIsPerson = personWords.has(last) || (!nonPerspectiveWords.has(last) && personSuffix.test(last));
+  if (words.some((word) => nonPerspectiveWords.has(word)) && !lastIsPerson) {
+    return "That sounds like a thing, food or animal, not a person's viewpoint. Try a role such as Pet Owner or Restaurant Owner.";
+  }
+  if (!lastIsPerson) {
+    return "Name a person or group whose viewpoint matters, such as Nurse, Landlord or Local Residents.";
   }
   return null;
 }
@@ -112,4 +135,10 @@ export type Analysis = {
   similarities: string[];
   differences: string[];
   challenges: string[];
+};
+
+export type ReviewRound = {
+  round: number;
+  approved: boolean;
+  issues: { perspective: string; argument: string }[];
 };

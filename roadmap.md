@@ -1,6 +1,8 @@
 # Tasks
 
-- [ ] Add preset perspective search, restore all 12 when cleared, and verify filtering and selection preservation.
+- [x] Remove preset perspective search.
+- [x] Add generator–critic plan review loop.
+- [x] Reject foods, animals and objects as custom perspectives.
 
 - [x] Reject preset names in custom perspectives, including case/spacing variations and listed alternatives; test before and after preset selection.
 
