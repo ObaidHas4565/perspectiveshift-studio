@@ -22,3 +22,6 @@
 - [x] Add prompt-injection instructions to both AI operations and test their request boundaries.
 - [x] Confirm allowance reset and publishing requirements without changing providers or hosting.
 - [x] Run tests and verify the updated flow in the browser.
+- [x] Update and add tests for the review loop and custom-perspective rules.
+- [x] Check page errors and exercise the new behaviour in the app.
+- [x] Update the README and save the verified changes.

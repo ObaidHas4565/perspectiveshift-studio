@@ -32,7 +32,7 @@ use the editor.
 ## Project rules
 - The preset perspective list has no search box; all presets always show (the user found search unnecessary).
 - Plan drafting is a generator–critic loop in synthesizeSolution: Gemini Flash Lite drafts/revises, a second model (gpt-6-astra) reviews from the chosen perspectives, capped by MAX_REVIEW_ROUNDS to bound cost and latency.
-- Custom labels must end in a person/role word and must not name foods, animals or objects; checked locally in validateCustomPerspective.
+- Custom labels must end in a locally listed person/role word; do not infer roles from suffixes, because object names share those endings. Food/animal modifiers are allowed only when naming a person (for example Dog Trainer).
 - Custom-label checks use static word-list JSON imports and a local insult filter through shared validation; never import the package's filesystem-based entry point or add AI calls for label checks.
 - Custom-perspective warnings have separate page state from generation errors, so adding an invalid label cannot offer a generation retry.
 - Input rules (lengths, role counts) live in src/lib/perspectives.ts and are enforced both in the UI and the server function, so they can never drift apart.

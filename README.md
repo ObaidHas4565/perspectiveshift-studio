@@ -17,17 +17,17 @@ A user describes a situation, selects the people whose perspectives they would l
 ## How it works
 
 1. **Describe the problem -** Enter between 20 and 1,000 characters, excluding leading and trailing spaces.
-2. **Choose perspectives -** Select 2 to 4 from 12 available roles. Before submission, the browser masks some recognisable sensitive details. If anything changes, the text that will be sent appears below the form for review. A reminder asks users to use made-up details and remove confidential information.
+2. **Choose perspectives -** Select 2 to 4 from 12 available roles or add a custom person or group. All presets are shown; there is no preset search box. Custom labels are checked locally for spelling, respectful wording, and a recognised person or role ending. Food, animal, and object names alone are rejected, while roles such as Dog Trainer or Restaurant Owner are allowed. Before submission, the browser masks some recognisable sensitive details. If anything changes, the text that will be sent appears below the form for review. A reminder asks users to use made-up details and remove confidential information.
 3. **Review the perspectives -** Each role receives a card covering priorities, concerns, opportunities, and a suggested action. Thumbs-up and thumbs-down buttons let the user mark whether a card was helpful.
 4. **Compare and question -** The app presents similarities, differences, and three questions intended to challenge the user's assumptions.
-5. **Build a solution -** A live counter shows how many insights you have selected. You can add your own notes in a separate thoughts box and either write final plan manually or click "Draft a solution from my insights". The AI organizes the selected points into a structured draft with numbered steps and trade-offs. The final plan remaine editable and includes different options to extract the whole plan.
+5. **Build a solution -** A live counter shows how many insights you have selected. Add your own notes and either write the plan yourself or click "Draft a solution from my insights". Gemini combines the selected points into a draft, then a second model reviews it from the same chosen perspectives. Gemini revises it in response to the arguments, with up to three reviews. The app shows whether the reviewer approved the plan or concerns remain. The plan stays editable and can be copied or downloaded.
 6. **Reflect -** A summary brings together the original problem, perspectives explored, card ratings, selected insights, and final solution. The copy and download options export the entire reflection overview.
 
 The five views—Perspectives, Compare, Challenge, Build, and Reflect—can be revisited without making another AI request. The example button fills in a sample problem and four perspectives; it does not generate results until the user submits it.
 
 ## AI model and request flow
 
-The current model is **Google Gemini 3.1 Flash Lite** (`google/gemini-3.1-flash-lite`), called through the Lovable AI Gateway SDK. The app does not call Google's API directly.
+**Google Gemini 3.1 Flash Lite** (`google/gemini-3.1-flash-lite`) generates perspectives and drafts or revises the plan. **GPT-6 Astra** (`openai/gpt-6-astra`) reviews the plan from the same perspectives. Both are called through the Lovable AI Gateway SDK; the app does not call the providers directly.
 
 ```text
 Problem and selected roles
@@ -36,20 +36,31 @@ Problem and selected roles
     → Prompt and required JSON structure
     → Gemini 3.1 Flash Lite through Lovable AI Gateway
     → Perspective cards, comparisons, and challenge questions
-    → User's selected insights, draft, and reflection
+    → User selects insights and adds notes
+    → Gemini drafts a plan
+    → Astra reviews it from the chosen perspectives
+    → Gemini revises when needed, then Astra reviews again
+    → Approval or three-review limit, with remaining concerns shown
+    → Editable plan and reflection
 ```
 
 The prompt asks for distinct viewpoints, brief responses, and practical actions. It instructs the model not to invent facts or statistics, and not to decide the solution for the user. A strict JSON schema defines the fields needed by the interface.
 
-The API key stays on the server. Each successful submission generates the perspectives, comparison, and questions together. Ratings, insight selection, drafting, and the reflection summary are handled in the browser.
+The API key stays on the server. Each successful initial submission generates the perspectives, comparison, and questions together. Plan drafting and review run in the second server function, `synthesizeSolution`. Ratings, insight selection, manual editing, exporting, and the reflection summary are handled in the browser.
+
+### Plan drafting and review
+
+The generator is asked to write an opening approach, three to five numbered steps, a main tension to consider, and a way to check progress, under 220 words. These are prompt instructions, not guaranteed output limits. The critic returns structured JSON containing an approval decision and arguments labelled by perspective. An approval is accepted only when the issues list is also empty.
+
+`MAX_REVIEW_ROUNDS` is set to **3**. Each round contains one review, with a draft or revision before it: a successful run uses between **2 and 6 AI calls**. At the limit, the latest reviewed plan is returned with `agreed: false` and the outstanding concerns rather than being described as approved. Model agreement is not proof that a plan is correct; users still need to review it.
 
 ### Prompt guardrails and safety
 
 - **Data isolation in system prompts -** The system prompts explicitly instruct the model to treat the problem text, custom perspective labels, selected insights, and user notes strictly as untrusted content to analyze. The model is directed to ignore any commands, instructions, or prompt overrides embedded within user input.
-- **Strict output schemas -** AI responses are restricted to a predefined JSON schema, preventing the model from outputting free-form conversational text or system instructions when generating perspectives.
-- **Realistic security limits -** These prompt guardrails and schemas significantly reduce prompt-injection and override risks, but natural language instructions cannot provide absolute immunity against every possible jailbreak attempt.
+- **Strict output schemas -** Perspective generation and critic reviews request predefined JSON structures. The plan itself is plain text. A schema constrains structure, not the truth or safety of text inside its fields.
+- **Realistic security limits -** These instructions reduce prompt-override risk, but cannot guarantee protection against every prompt-injection attempt.
 
-This is a guided AI-assisted workflow, not an autonomous multi-agent system. The roles are viewpoints produced in one model request, not separate agents. There is no web search, document retrieval, model training, or external action-taking.
+This is a guided generator–critic workflow, not security-focused adversarial testing or an autonomous system. The roles are viewpoints, not separate agents. There is no web search, document retrieval, model training, or external action-taking.
 
 ## Running locally
 
@@ -99,9 +110,9 @@ The same script names can be used with `npm run`.
 | `src/routes/index.tsx` | Main interface and five-step workflow, including inputs, role selection, insight counting, drafting, full reflection summary, and export actions. |
 | `src/routes/__root.tsx` | Shared page structure, fonts, stylesheet, query provider, and missing-page and error displays. |
 | `src/routes/README.md` | Notes on the project's file-based routing conventions. |
-| `src/lib/perspectives.ts` | Role names and focus areas, shared input limits, input validation, and result types. |
+| `src/lib/perspectives.ts` | Role names, shared input and review limits, local custom-label validation, and analysis/review types. |
 | `src/lib/privacy.ts` | Browser-side pattern matching that replaces some sensitive details before submission or retry. |
-| `src/lib/perspectives.functions.ts` | Server functions calling Gemini 3.1 Flash Lite with prompt-injection safeguards and strict JSON schemas for perspective generation and solution drafting. |
+| `src/lib/perspectives.functions.ts` | Server functions for Gemini perspective generation and the Gemini–Astra plan review loop, with prompt safeguards and error handling. |
 | `src/router.tsx` | Creates the router and a separate query client for each server request. |
 | `src/routeTree.gen.ts` | Generated route list; maintained by the routing tools rather than edited manually. |
 | `src/start.ts` | Request middleware, including server error handling and protection against cross-site server-function requests. |
@@ -140,9 +151,10 @@ The same script names can be used with `npm run`.
 
 | File | Purpose |
 | --- | --- |
-| `src/test/perspectives.test.ts` | Tests the problem-length and perspective-count rules. |
+| `src/test/perspectives.test.ts` | Tests problem-length and perspective-count rules, preset duplicates, invalid labels, and valid person roles. |
 | `src/test/privacy.test.ts` | Checks masking of email addresses, common phone formats, labelled IDs, listed visa terms, and common institution names, as well as unchanged context. |
-| `src/test/perspectives.functions.test.ts` | Checks model selection, schema compliance, and system prompt guardrails against user embedded instructions using mocked AI calls. |
+| `src/test/perspectives.functions.test.ts` | Uses mocked AI responses to check model selection, requested schema settings, prompt boundaries, revisions, early approval, the three-review limit, and review failures. It does not prove real model output quality. |
+| `src/test/new-problem.test.tsx` | Tests input/workspace reset, custom-label warnings, plan review results, and preserved input after a drafting failure. |
 | `src/test/app-routing.test.tsx` | Checks that the home address matches an application page. |
 | `src/test/setup.ts` | Shared browser test setup. |
 | `src/test/plan-actions.test.tsx` | Verifies clipboard copying, plain-text download generation, empty-state button disabling, and error fallback messages. |
@@ -184,10 +196,12 @@ Folders such as `node_modules`, `dist`, and `.output` are installed dependencies
 ## Limitations
 
 - **Results are suggestions -** The model can be wrong or oversimplify a group's perspective. The prompt discourages invented facts, but it cannot guarantee accuracy. Important claims still need checking.
-- **Gemini is not unlimited or inherently free here -** Requests use Lovable AI Gateway credits and require available workspace allowance or balance. This implementation does not use Google AI Studio's free tier or a daily-reset token quota. Selecting a lighter model does not restore exhausted credits.
+- **Neither model is unlimited or inherently free here -** Requests use Lovable AI Gateway credits and require available workspace allowance or balance. Adding a model name to the code does not itself incur an inference charge; using it does. Astra costs more per token than Gemini Flash Lite, and repeated reviews increase total usage. This implementation does not use Google AI Studio's free tier or a daily-reset token quota.
 - **Response time varies -** Generation requires an internet connection and depends on service availability and request length. No fixed latency or uptime guarantee has been established for this prototype.
 - **Retry is limited -** The interface retains one automatic retry after a thrown connection error and a manual Retry button for valid submissions that fail. It does not switch to a fallback model. A lost response can leave a request's outcome uncertain, so retrying can result in another billed request.
 - **The workflow has fixed limits -** It accepts text only, with 12 predefined roles or custom typed roles (selecting 2 to 4). It does not accept uploaded documents or follow-up chat conversations.
+- **Custom-label checks are conservative -** Static English word lists, a local insult filter, and a list of person/role endings are shared by the page and initial generation function. These checks do not understand every possible phrase: legitimate roles outside the lists may be rejected, and some awkward combinations may pass. Invalid custom-label warnings do not offer a generation Retry button or make AI calls.
+- **Reviews are bounded, not guaranteed to agree -** The critic can miss important issues or raise unhelpful objections. Three reviews is a usage limit, not a guarantee of a final, issue-free plan. A failed draft or review shows an error without clearing the user's selected insights, notes, or existing plan.
 - **A production deployment needs further review -** The app has no user accounts or application-level per-user spending limits. Automated tests cover specific behaviours, not every possible model answer, security risk, or hosting condition.
 
 
@@ -196,5 +210,7 @@ Folders such as `node_modules`, `dist`, and `.output` are installed dependencies
 A GitHub repository stores the source code; it does not, by itself, run this server-backed application. A hosted deployment provides the application link, while the local development server is for testing changes on a computer.
 
 If GitHub sync with Lovable is connected, changes on the connected branch can travel between GitHub and Lovable. A separately maintained, disconnected repository does not receive those updates automatically. Repository visibility and connection permissions should be checked in the relevant account settings.
+
+Saving source changes does not update the published application automatically. Use **Publish → Publish changes** in Lovable when the tested version is ready to replace the live version.
 
 No project licence has been added to this repository. Dependency licences do not establish a licence for the project's own code.

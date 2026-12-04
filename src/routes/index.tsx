@@ -314,7 +314,7 @@ function Index() {
               </div>
               <div>
                 <h2 className="text-2xl font-bold text-foreground">Your solution</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Optionally add your own thoughts, then let the AI weave your selected insights into one plan. A second AI model argues against the plan from your chosen perspectives, and the plan is revised until both agree. Edit the plan until it's yours.</p>
+                <p className="mt-1 text-sm text-muted-foreground">A second model reviews the draft from your chosen perspectives, with up to three reviews. Any remaining concerns appear below. The final decision is yours.</p>
                 <label htmlFor="notes" className="mt-3 block text-sm font-medium text-foreground">Your thoughts (optional)</label>
                 <Textarea id="notes" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="mt-1 min-h-20" placeholder="Anything the plan should consider…" />
                 <Button variant="outline" size="sm" className="mt-3" disabled={!insights.length || drafting}
