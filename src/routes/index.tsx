@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ROLES, MAX_ROLES, MIN_ROLES, PROBLEM_MAX, CUSTOM_PREFIX, CUSTOM_ROLE_MAX, MAX_INSIGHTS,
-  problemChars, resolveRole, validateInput, validateCustomPerspective, type Analysis, type ReviewRound,
+  problemChars, resolveRole, validateInput, validateCustomPerspective, type Analysis,
 } from "@/lib/perspectives";
 import { generatePerspectives, synthesizeSolution } from "@/lib/perspectives.functions";
 import { maskSensitiveText } from "@/lib/privacy";
@@ -44,7 +44,6 @@ function Index() {
   const [insights, setInsights] = useState<string[]>([]);
   const [solution, setSolution] = useState("");
   const [notes, setNotes] = useState("");
-  const [review, setReview] = useState<{ rounds: ReviewRound[]; agreed: boolean } | null>(null);
   const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
   const maskedProblem = maskSensitiveText(problem);
   const hasMaskedDetails = maskedProblem !== problem;
@@ -74,7 +73,6 @@ function Index() {
       setStep(0);
       setInsights([]);
       setSolution("");
-      setReview(null);
       setFeedback({});
     } catch {
       setError("Connection problem. Please try again.");
@@ -101,10 +99,9 @@ function Index() {
     setDrafting(true);
     setDraftError(null);
     try {
-      const res = await synth({ data: { problem: maskedProblem, insights: insights.slice(0, MAX_INSIGHTS), notes: maskSensitiveText(notes), perspectives: result?.perspectives.map((p) => p.role) ?? [] } });
+      const res = await synth({ data: { problem: maskedProblem, insights: insights.slice(0, MAX_INSIGHTS), notes: maskSensitiveText(notes) } });
       if (!res.ok) return setDraftError(res.error);
       setSolution(res.solution);
-      setReview({ rounds: res.rounds, agreed: res.agreed });
     } catch {
       setDraftError("Connection problem. Please try again.");
     } finally {
@@ -118,7 +115,6 @@ function Index() {
   const reset = () => {
     setProblem("");
     setRoles([]);
-    setReview(null);
     setCustomRole("");
     setResult(null);
     setStep(0);
@@ -314,19 +310,18 @@ function Index() {
               </div>
               <div>
                 <h2 className="text-2xl font-bold text-foreground">Your solution</h2>
-                <p className="mt-1 text-sm text-muted-foreground">A second model reviews the draft from your chosen perspectives, with up to three reviews. Any remaining concerns appear below. The final decision is yours.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Optionally add your own thoughts, then let the AI weave your selected insights into one plan. Edit the plan until it's yours.</p>
                 <label htmlFor="notes" className="mt-3 block text-sm font-medium text-foreground">Your thoughts (optional)</label>
                 <Textarea id="notes" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="mt-1 min-h-20" placeholder="Anything the plan should consider…" />
                 <Button variant="outline" size="sm" className="mt-3" disabled={!insights.length || drafting}
                   onClick={draftSolution}>
-                  {drafting ? "Drafting and reviewing…" : solution.trim() ? "Redraft from my thoughts + insights" : "Draft a solution from my insights"}
+                  {drafting ? "Drafting…" : solution.trim() ? "Redraft from my thoughts + insights" : "Draft a solution from my insights"}
                 </Button>
                 {insights.length > MAX_INSIGHTS && <p className="mt-2 text-xs text-muted-foreground">Only the first {MAX_INSIGHTS} insights will be used.</p>}
                 {draftError && <p role="alert" className="mt-2 text-sm text-destructive">{draftError}</p>}
                 <label htmlFor="final-plan" className="mt-3 block text-sm font-medium text-foreground">Final solution</label>
                 <Textarea id="final-plan" value={solution} onChange={(e) => setSolution(e.target.value)} className="mt-1 min-h-64" placeholder="Draft with AI above, or write your final solution…" />
                 <div className="mt-3"><PlanActions solution={solution} /></div>
-                {review && <ReviewPanel rounds={review.rounds} agreed={review.agreed} />}
                 <Button className="mt-3 w-full" disabled={!solution.trim()} onClick={() => setStep(4)}>See reflection summary</Button>
               </div>
             </div>
@@ -364,30 +359,5 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
       <h3 className="text-sm font-semibold uppercase tracking-wide text-primary">{title}</h3>
       <div className="mt-1 text-foreground">{children}</div>
     </div>
-  );
-}
-
-function ReviewPanel({ rounds, agreed }: { rounds: ReviewRound[]; agreed: boolean }) {
-  return (
-    <section aria-label="Plan review" className="mt-4 rounded-xl border bg-card p-4 text-sm">
-      <h3 className="font-semibold text-foreground">Review between the two models</h3>
-      <p role="status" className="mt-1 text-muted-foreground">
-        {agreed
-          ? `Both models agreed on this plan after ${rounds.length} ${rounds.length === 1 ? "review" : "reviews"}.`
-          : `The review limit was reached with points still open. Consider them before finalising.`}
-      </p>
-      <ol className="mt-3 space-y-3">
-        {rounds.map((r) => (
-          <li key={r.round}>
-            <p className="font-medium text-foreground">Review {r.round}: {r.approved ? "approved" : `${r.issues.length} ${r.issues.length === 1 ? "argument" : "arguments"}`}</p>
-            {r.issues.length > 0 && (
-              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                {r.issues.map((i) => <li key={i.perspective + i.argument}><span className="font-semibold text-primary">{i.perspective}:</span> {i.argument}</li>)}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

@@ -1,9 +1,5 @@
 # Tasks
 
-- [x] Remove preset perspective search.
-- [x] Add generator–critic plan review loop.
-- [x] Reject foods, animals and objects as custom perspectives.
-
 - [x] Reject preset names in custom perspectives, including case/spacing variations and listed alternatives; test before and after preset selection.
 
 - [x] Make New problem clear the previous inputs, perspectives, workspace and warnings; add reset regression tests.
@@ -22,6 +18,3 @@
 - [x] Add prompt-injection instructions to both AI operations and test their request boundaries.
 - [x] Confirm allowance reset and publishing requirements without changing providers or hosting.
 - [x] Run tests and verify the updated flow in the browser.
-- [x] Update and add tests for the review loop and custom-perspective rules.
-- [x] Check page errors and exercise the new behaviour in the app.
-- [x] Update the README and save the verified changes.
