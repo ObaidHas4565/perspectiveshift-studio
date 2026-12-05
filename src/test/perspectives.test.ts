@@ -39,4 +39,13 @@ describe("perspective options", () => {
   it.each(["Nurse", "Store Cashier", "Elderly Shopper", "Accessibility Advocate", "Startup Founder", "AI Specialist", "UX Designer", "Landlord", "Risk Reviewer"])("accepts meaningful custom label %s", (label) => {
     expect(validateCustomPerspective(label)).toBeNull();
   });
+  it.each(["food", "pizza", "apple", "banana", "rice", "bread", "chocolate", "dog", "cat", "animal", "animals", "horse", "lion", "bird", "fish", "table", "phone", "car", "happiness", "Nurse / Dog", "Nurse and pizza"])("rejects non-person perspective %s", (label) => {
+    expect(validateCustomPerspective(label)).not.toBeNull();
+    expect(resolveRole(`custom:${label}`)).toBeNull();
+    expect(validateInput("How can I prepare for a changing job market?", ["student", `custom:${label}`])).not.toBeNull();
+  });
+  it.each(["Food Critic", "Animal Welfare Advocate", "Pet Owner", "Dog Walker", "Dairy Farmer", "Chef", "Veterinarian", "Local Residents", "Nurse / Teacher"])("accepts people associated with food or animals: %s", (label) => {
+    expect(validateCustomPerspective(label)).toBeNull();
+    expect(resolveRole(`custom:${label}`)?.label).toBe(label);
+  });
 });

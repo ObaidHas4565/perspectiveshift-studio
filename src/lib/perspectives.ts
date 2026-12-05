@@ -41,6 +41,47 @@ const insultingWords = new Set([
   "fuck", "fucking", "shit", "asshole", "bitch", "bastard",
 ]);
 
+// Require a recognizable person/group role, not just dictionary words. Topic
+// modifiers remain valid: "Food Critic" and "Animal Welfare Advocate", for example.
+// This conservative local vocabulary is not a full semantic classifier.
+const peopleRoles = new Set([
+  "person", "people", "individual", "individuals", "adult", "adults", "child", "children",
+  "teenager", "teenagers", "senior", "seniors", "citizen", "citizens", "resident", "residents",
+  "neighbor", "neighbour", "family", "families", "parent", "parents", "mother", "father",
+  "student", "students", "learner", "learners", "graduate", "graduates", "alumni",
+  "teacher", "teachers", "educator", "professor", "tutor", "mentor", "coach", "trainer",
+  "nurse", "nurses", "doctor", "physician", "surgeon", "dentist", "therapist", "psychologist",
+  "psychiatrist", "pharmacist", "paramedic", "midwife", "patient", "patients", "caregiver",
+  "carer", "counselor", "counsellor", "veterinarian", "vet", "nutritionist", "dietitian",
+  "worker", "workers", "employee", "employees", "employer", "employers", "staff", "team",
+  "manager", "director", "supervisor", "executive", "leader", "owner", "founder", "investor",
+  "entrepreneur", "partner", "shareholder", "stakeholder", "stakeholders", "professional",
+  "specialist", "expert", "consultant", "advisor", "adviser", "analyst", "researcher", "scientist",
+  "engineer", "developer", "programmer", "designer", "architect", "technician", "mechanic",
+  "electrician", "plumber", "builder", "carpenter", "operator", "administrator", "accountant",
+  "auditor", "banker", "lawyer", "attorney", "judge", "officer", "policymaker", "regulator",
+  "legislator", "politician", "representative", "official", "advocate", "activist", "volunteer",
+  "organizer", "organiser", "member", "members", "voter", "voters", "community", "communities",
+  "customer", "customers", "consumer", "consumers", "user", "users", "client", "clients",
+  "shopper", "shoppers", "buyer", "seller", "cashier", "retailer", "merchant", "vendor",
+  "farmer", "gardener", "chef", "cook", "baker", "barista", "waiter", "waitress", "server",
+  "driver", "pilot", "passenger", "traveler", "traveller", "tourist", "visitor", "commuter",
+  "landlord", "tenant", "homeowner", "renter", "librarian", "journalist", "reporter", "editor",
+  "writer", "author", "artist", "musician", "actor", "athlete", "performer", "photographer",
+  "critic", "reviewer", "inspector", "tester", "recruiter", "freelancer", "intern", "apprentice",
+  "retiree", "pensioner", "refugee", "immigrant", "immigrants", "walker", "handler", "trainer",
+  "ceo", "cto", "cfo", "coo", "ciso",
+]);
+
+function namesPeopleRoles(value: string): boolean {
+  // Each joined perspective must name people; "Nurse / Dog" is not valid.
+  return value.toLowerCase().split(/\s*(?:\/|&|\band\b)\s*/).every((part) => {
+    const words = part.split(/[\s()'’.-]+/).filter(Boolean);
+    const lastWord = words.at(-1);
+    return lastWord !== undefined && peopleRoles.has(lastWord);
+  });
+}
+
 /** Local checks are deliberately conservative, not a claim of semantic understanding. */
 export function validateCustomPerspective(label: string): string | null {
   const value = label.trim().replace(/\s+/g, " ");
@@ -59,6 +100,9 @@ export function validateCustomPerspective(label: string): string | null {
   }
   if (!/^[a-z\s/&()'’.-]+$/i.test(value) || !words.length || words.some((word) => !perspectiveWords.has(word))) {
     return "Use a recognizable perspective name, such as Nurse or Store Cashier. Check the spelling.";
+  }
+  if (!namesPeopleRoles(value)) {
+    return "Please name a person's role or a group of people, such as Nurse, Food Critic or Pet Owner—not a food, animal or object.";
   }
   return null;
 }

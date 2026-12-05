@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Custom-label checks use static word-list JSON imports and a local insult filter through shared validation; never import the package's filesystem-based entry point or add AI calls for label checks.
+- Custom-label checks use static word-list JSON imports, a local insult filter and a conservative people-role vocabulary through shared validation; require each joined label to end in a recognized people role to reject non-person topics without blocking roles such as Food Critic, and never add filesystem imports or AI calls for label checks.
 - Custom-perspective warnings have separate page state from generation errors, so adding an invalid label cannot offer a generation retry.
 - Input rules (lengths, role counts) live in src/lib/perspectives.ts and are enforced both in the UI and the server function, so they can never drift apart.
 - AI calls run only in src/lib/perspectives.functions.ts via the Lovable AI Gateway SDK with a strict JSON schema, keeping the key server-side.

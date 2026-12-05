@@ -31,6 +31,22 @@ async function startProblem() {
 }
 
 describe("New problem", () => {
+  it.each(["food", "pizza", "dog", "animal", "table"])("does not add %s as a perspective or trigger generation", (label) => {
+    const Page = Route.options.component;
+    if (!Page) throw new Error("Missing index component");
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText("Custom perspective"), { target: { value: label } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(generate).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Custom perspective"), { target: { value: "Food Critic" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: /Food Critic/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("rejects Student in the Add field before or after selecting the preset without generating", () => {
     const Page = Route.options.component;
     if (!Page) throw new Error("Missing index component");
